@@ -50,8 +50,8 @@ nav button.on .ic{filter:none;opacity:1}
 #cv{display:block;max-width:100%;max-height:60vh;touch-action:none;cursor:crosshair}
 #marker{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #fff;
   box-shadow:0 0 0 1.5px #000,0 2px 6px rgba(0,0,0,.4);pointer-events:none;display:none}
-#loupe{position:absolute;width:120px;height:120px;border-radius:50%;border:3px solid #fff;background:#888;
-  box-shadow:0 0 0 1px rgba(0,0,0,.5),0 3px 12px rgba(0,0,0,.5);pointer-events:none;display:none}
+#loupe{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:3px solid #fff;
+  box-shadow:0 0 0 1px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.45);pointer-events:none;display:none}
 .target{display:flex;align-items:center;gap:12px}
 .target .sw{width:64px;height:64px;border-radius:12px;border:1px solid rgba(0,0,0,.12);flex:none}
 input[type=color]{width:48px;height:44px;padding:2px;border:1px solid var(--line);border-radius:10px;background:#fff}
@@ -125,9 +125,9 @@ input[type=text]{font:inherit;width:100%;padding:10px;border:1px solid var(--lin
           <input type="file" id="fileSel" accept="image/*" hidden></label>
       </div>
       <div id="photoWrap" class="empty">
-        <span id="photoHint">写真を読みこんで、作りたい色の場所をタップ（なぞってもOK）</span>
+        <span id="photoHint">写真を読みこんで、作りたい色の場所をなぞる（指の少し上の ○ の色を拾います）</span>
         <canvas id="cv" hidden></canvas>
-        <div id="marker"></div><canvas id="loupe" width="240" height="240"></canvas>
+        <div id="marker"></div><div id="loupe"></div>
       </div>
       <div class="row" style="margin-top:10px">
         <span class="sub">写真なしで色を直接えらぶ：</span>
@@ -457,9 +457,12 @@ function loadImage(src){   // src: File / Blob / canvas / img
 for(const id of ['fileCam','fileSel'])
   $(id).addEventListener('change', e=>{ const f=e.target.files[0]; if(f) loadImage(f); e.target.value=''; });
 
+/* 指で触ったときは、指の少し上（印の位置）の色を拾う。拾う場所が指で隠れないようにするため。 */
+const TOUCH_LIFT = 70;
 function sampleAt(ev){
   const rc = cv.getBoundingClientRect();
-  const fx = Math.min(1,Math.max(0,(ev.clientX-rc.left)/rc.width)), fy = Math.min(1,Math.max(0,(ev.clientY-rc.top)/rc.height));
+  const lift = ev.pointerType==='touch' ? TOUCH_LIFT : 0;
+  const fx = Math.min(1,Math.max(0,(ev.clientX-rc.left)/rc.width)), fy = Math.min(1,Math.max(0,(ev.clientY-lift-rc.top)/rc.height));
   const x = Math.round(fx*(cv.width-1)), y = Math.round(fy*(cv.height-1));
   const r = Math.max(2, Math.round(cv.width/160));            // まわりを平均してノイズをならす
   const x0 = Math.max(0,x-r), y0 = Math.max(0,y-r), w = Math.min(cv.width,x+r+1)-x0, h = Math.min(cv.height,y+r+1)-y0;
@@ -469,32 +472,20 @@ function sampleAt(ev){
   const hex = linToHex([sr/n, sg/n, sb/n]);
   const wrap = $('photoWrap').getBoundingClientRect();
   const px = rc.left-wrap.left + fx*rc.width, py = rc.top-wrap.top + fy*rc.height;
-  return {hex, px, py, x, y, r, k:cv.width/rc.width, ww:wrap.width, wh:wrap.height};
-}
-/* 指で隠れる場所を、指の上（上が足りなければ横）に拡大して見せる */
-const LOUPE = 120, ZOOM = 3;
-const lctx = $('loupe').getContext('2d');
-function drawLoupe(s){
-  const lp = $('loupe'), N = lp.width;
-  const src = LOUPE/ZOOM*s.k;                       // ルーペに写す範囲（写真のピクセル数）
-  lctx.imageSmoothingEnabled = false;
-  lctx.fillStyle = '#888'; lctx.fillRect(0,0,N,N);
-  lctx.drawImage(cv, s.x-src/2, s.y-src/2, src, src, 0, 0, N, N);
-  const box = Math.max(10, (2*s.r+1)/src*N);        // 色を拾っている範囲
-  lctx.lineWidth = 6; lctx.strokeStyle = '#000'; lctx.strokeRect(N/2-box/2, N/2-box/2, box, box);
-  lctx.lineWidth = 3; lctx.strokeStyle = '#fff'; lctx.strokeRect(N/2-box/2, N/2-box/2, box, box);
-  let lx = s.px-LOUPE/2, ly = s.py-LOUPE/2-100;
-  if(ly < 4){ ly = s.py-LOUPE/2; lx = s.px > s.ww/2 ? s.px-LOUPE-45 : s.px+45; }
-  lp.style.left = Math.min(s.ww-LOUPE-4, Math.max(4, lx))+'px';
-  lp.style.top  = Math.min(s.wh-LOUPE-4, Math.max(4, ly))+'px';
-  lp.style.display = 'block';
+  return {hex, px, py, ww:wrap.width};
 }
 let dragging = false;
 function pick(ev, final){
   const s = sampleAt(ev);
   const mk = $('marker'), lp = $('loupe');
   mk.style.display = 'block'; mk.style.left = s.px+'px'; mk.style.top = s.py+'px';
-  if(final) lp.style.display = 'none'; else drawLoupe(s);
+  if(final) lp.style.display = 'none';
+  else{   // 拾った色の見本を、印のすぐ上（上が足りなければ横）に出す
+    const up = s.py >= 66;
+    lp.style.left = Math.min(s.ww-22, Math.max(22, up ? s.px : (s.px > s.ww/2 ? s.px-46 : s.px+46)))+'px';
+    lp.style.top = (up ? s.py-44 : Math.max(22, s.py))+'px';
+    lp.style.background = s.hex; lp.style.display = 'block';
+  }
   $('tSw').style.background = s.hex; $('tHex').textContent = s.hex.toUpperCase(); $('resultCard').hidden = false;
   $('directColor').value = s.hex;
   if(final) setTarget(s.hex);
