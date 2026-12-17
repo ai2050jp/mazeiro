@@ -412,6 +412,7 @@ function setTarget(hex){
   target = {hex, lin:hexToLin(hex)};
   $('resultCard').hidden = false;
   $('tSw').style.background = hex; $('tHex').textContent = hex.toUpperCase();
+  $('directColor').value = hex;
   renderRecipes();
 }
 function renderRecipes(){
@@ -464,6 +465,7 @@ function pick(ev, final){
   mk.style.display = 'block'; mk.style.left = s.px+'px'; mk.style.top = s.py+'px';
   lp.style.display = final ? 'none' : 'block'; lp.style.left = s.px+'px'; lp.style.top = Math.max(96,s.py)+'px'; lp.style.background = s.hex;
   $('tSw').style.background = s.hex; $('tHex').textContent = s.hex.toUpperCase(); $('resultCard').hidden = false;
+  $('directColor').value = s.hex;
   if(final) setTarget(s.hex);
 }
 cv.addEventListener('pointerdown', e=>{ dragging = true; cv.setPointerCapture(e.pointerId); pick(e,false); });
