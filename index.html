@@ -129,6 +129,14 @@ input[type=text]{font:inherit;width:100%;padding:10px;border:1px solid var(--lin
         <canvas id="cv" hidden></canvas>
         <div id="marker"></div>
       </div>
+      <div class="row" id="zoomBar" hidden style="margin-top:8px">
+        <span class="sub">拡大</span>
+        <button data-z="out" aria-label="縮小" style="width:48px;font-size:20px">−</button>
+        <span id="zoomInfo" style="min-width:38px;text-align:center;font-variant-numeric:tabular-nums">×1</span>
+        <button data-z="in" aria-label="拡大" style="width:48px;font-size:20px">＋</button>
+        <button data-z="fit">全体</button>
+        <span class="sub">2本指でも拡大・移動できます</span>
+      </div>
       <div class="row" style="margin-top:10px">
         <span class="sub">写真なしで色を直接えらぶ：</span>
         <input type="color" id="directColor" value="#7fa37a" aria-label="色を直接えらぶ">
@@ -441,11 +449,15 @@ $('directColor').addEventListener('input', e=>{ $('marker').style.display='none'
 function loadImage(src){   // src: File / Blob / canvas / img
   const draw = img => {
     const w = img.naturalWidth||img.width, h = img.naturalHeight||img.height;
+    const s0 = Math.min(1, 2400/Math.max(w,h));               // 拡大用に、表示より細かい元画像をとっておく
+    srcCv = document.createElement('canvas');
+    srcCv.width = Math.round(w*s0); srcCv.height = Math.round(h*s0);
+    srcCv.getContext('2d').drawImage(img, 0, 0, srcCv.width, srcCv.height);
     const s = Math.min(1, 1400/Math.max(w,h));
     cv.width = Math.round(w*s); cv.height = Math.round(h*s);
-    ctx.drawImage(img, 0, 0, cv.width, cv.height);
-    cv.hidden = false; $('photoHint').hidden = true; $('photoWrap').classList.remove('empty');
-    $('marker').style.display = 'none';
+    view = {z:1, x:0, y:0};
+    cv.hidden = false; $('photoHint').hidden = true; $('photoWrap').classList.remove('empty'); $('zoomBar').hidden = false;
+    renderView();
   };
   if(src instanceof Blob){
     const url = URL.createObjectURL(src), img = new Image();
@@ -483,10 +495,73 @@ function pick(ev, final){
   $('directColor').value = s.hex;
   if(final) setTarget(s.hex);
 }
-cv.addEventListener('pointerdown', e=>{ dragging = true; cv.setPointerCapture(e.pointerId); pick(e,false); });
-cv.addEventListener('pointermove', e=>{ if(dragging) pick(e,false); });
-cv.addEventListener('pointerup',   e=>{ if(dragging){ dragging=false; pick(e,true); } });
-cv.addEventListener('pointercancel', ()=>{ dragging=false; });
+function cancelPick(){   // 途中でやめたとき、色の表示を確定済みの色に戻す
+  dragging = false; $('marker').style.display = 'none';
+  if(target){ $('tSw').style.background = target.hex; $('tHex').textContent = target.hex.toUpperCase(); $('directColor').value = target.hex; }
+  else{ $('resultCard').hidden = true; $('directColor').value = prevDirect; }
+}
+let prevDirect = '#7fa37a';
+
+/* ---- 写真の拡大・移動：2本指（ピンチ）、＋−ボタン、マウスホイール ---- */
+let srcCv = null, view = {z:1, x:0, y:0};   // x,y は元画像上での左上の位置
+const ZMAX = 8;
+function renderView(){
+  const sw = srcCv.width/view.z, sh = srcCv.height/view.z;
+  view.x = Math.min(srcCv.width-sw, Math.max(0, view.x)); view.y = Math.min(srcCv.height-sh, Math.max(0, view.y));
+  ctx.drawImage(srcCv, view.x, view.y, sw, sh, 0, 0, cv.width, cv.height);
+  $('marker').style.display = 'none';
+  $('zoomInfo').textContent = '×' + (Math.round(view.z*10)/10);
+  $('zoomBar').querySelector('[data-z=out]').disabled = $('zoomBar').querySelector('[data-z=fit]').disabled = view.z<=1;
+  $('zoomBar').querySelector('[data-z=in]').disabled = view.z>=ZMAX;
+}
+function zoomBy(f, fx, fy){   // fx,fy：写真の枠の中での位置（0〜1）。そこを中心に拡大する
+  const z0 = view.z, z1 = Math.min(ZMAX, Math.max(1, z0*f));
+  const ax = view.x + fx*srcCv.width/z0, ay = view.y + fy*srcCv.height/z0;
+  view.z = z1; view.x = ax - fx*srcCv.width/z1; view.y = ay - fy*srcCv.height/z1;
+}
+$('zoomBar').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b || !srcCv) return;
+  if(b.dataset.z==='fit') view = {z:1, x:0, y:0}; else zoomBy(b.dataset.z==='in' ? 1.5 : 1/1.5, .5, .5);
+  renderView();
+});
+cv.addEventListener('wheel', e=>{
+  if(!srcCv) return; e.preventDefault();
+  const rc = cv.getBoundingClientRect();
+  zoomBy(e.deltaY<0 ? 1.25 : 0.8, (e.clientX-rc.left)/rc.width, (e.clientY-rc.top)/rc.height); renderView();
+}, {passive:false});
+
+const pts = new Map(); let pinch = null, multi = false;
+function pinchState(){
+  const [a,b] = [...pts.values()];
+  return {d:Math.hypot(a.x-b.x, a.y-b.y), cx:(a.x+b.x)/2, cy:(a.y+b.y)/2};
+}
+cv.addEventListener('pointerdown', e=>{
+  pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+  if(pts.size===1){ multi = false; dragging = true; prevDirect = $('directColor').value; pick(e,false); }
+  else if(pts.size===2){ multi = true; cancelPick(); pinch = pinchState(); }
+});
+cv.addEventListener('pointermove', e=>{
+  if(!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(pts.size>=2 && pinch && srcCv){
+    const p = pinchState(), rc = cv.getBoundingClientRect();
+    if(pinch.d>0) zoomBy(p.d/pinch.d, (p.cx-rc.left)/rc.width, (p.cy-rc.top)/rc.height);
+    view.x -= (p.cx-pinch.cx)/rc.width  * srcCv.width/view.z;
+    view.y -= (p.cy-pinch.cy)/rc.height * srcCv.height/view.z;
+    pinch = p; renderView();
+  } else if(dragging) pick(e,false);
+});
+function pointerEnd(e){
+  if(!pts.has(e.pointerId)) return;
+  pts.delete(e.pointerId);
+  if(pts.size<2) pinch = null;
+  if(dragging && !multi){
+    if(e.type==='pointerup'){ dragging = false; pick(e,true); } else cancelPick();
+  }
+}
+cv.addEventListener('pointerup', pointerEnd);
+cv.addEventListener('pointercancel', pointerEnd);
 $('regFromTarget').addEventListener('click', ()=>{ if(target) openDlg(null, target.hex); });
 
 /* ================= 絵の具の管理 ================= */
