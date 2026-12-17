@@ -48,10 +48,10 @@ nav button.on .ic{filter:none;opacity:1}
 #photoWrap{position:relative;display:flex;justify-content:center;align-items:center;background:#D9D7D2;border-radius:10px;overflow:hidden;margin-top:10px}
 #photoWrap.empty{min-height:150px;align-items:center;color:var(--sub);font-size:14px;text-align:center;padding:20px}
 #cv{display:block;max-width:100%;max-height:60vh;touch-action:none;cursor:crosshair}
-#marker{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #fff;
-  box-shadow:0 0 0 1.5px #000,0 2px 6px rgba(0,0,0,.4);pointer-events:none;display:none}
-#loupe{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:3px solid #fff;
-  box-shadow:0 0 0 1px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.45);pointer-events:none;display:none}
+/* 色を拾う場所を示す輪。太い帯が拾った色、まん中の穴から写真が見える */
+#marker{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:13px solid #888;
+  box-shadow:0 0 0 3px #fff,0 0 0 4px rgba(0,0,0,.55),0 3px 10px 3px rgba(0,0,0,.35),inset 0 0 0 2px #fff,inset 0 0 0 3px rgba(0,0,0,.55);
+  pointer-events:none;display:none}
 .target{display:flex;align-items:center;gap:12px}
 .target .sw{width:64px;height:64px;border-radius:12px;border:1px solid rgba(0,0,0,.12);flex:none}
 input[type=color]{width:48px;height:44px;padding:2px;border:1px solid var(--line);border-radius:10px;background:#fff}
@@ -127,7 +127,7 @@ input[type=text]{font:inherit;width:100%;padding:10px;border:1px solid var(--lin
       <div id="photoWrap" class="empty">
         <span id="photoHint">写真を読みこんで、作りたい色の場所をなぞる（指の少し上の ○ の色を拾います）</span>
         <canvas id="cv" hidden></canvas>
-        <div id="marker"></div><div id="loupe"></div>
+        <div id="marker"></div>
       </div>
       <div class="row" style="margin-top:10px">
         <span class="sub">写真なしで色を直接えらぶ：</span>
@@ -458,7 +458,7 @@ for(const id of ['fileCam','fileSel'])
   $(id).addEventListener('change', e=>{ const f=e.target.files[0]; if(f) loadImage(f); e.target.value=''; });
 
 /* 指で触ったときは、指の少し上（印の位置）の色を拾う。拾う場所が指で隠れないようにするため。 */
-const TOUCH_LIFT = 70;
+const TOUCH_LIFT = 60;
 function sampleAt(ev){
   const rc = cv.getBoundingClientRect();
   const lift = ev.pointerType==='touch' ? TOUCH_LIFT : 0;
@@ -477,15 +477,8 @@ function sampleAt(ev){
 let dragging = false;
 function pick(ev, final){
   const s = sampleAt(ev);
-  const mk = $('marker'), lp = $('loupe');
-  mk.style.display = 'block'; mk.style.left = s.px+'px'; mk.style.top = s.py+'px';
-  if(final) lp.style.display = 'none';
-  else{   // 拾った色の見本を、印のすぐ上（上が足りなければ横）に出す
-    const up = s.py >= 66;
-    lp.style.left = Math.min(s.ww-22, Math.max(22, up ? s.px : (s.px > s.ww/2 ? s.px-46 : s.px+46)))+'px';
-    lp.style.top = (up ? s.py-44 : Math.max(22, s.py))+'px';
-    lp.style.background = s.hex; lp.style.display = 'block';
-  }
+  const mk = $('marker');
+  mk.style.display = 'block'; mk.style.left = s.px+'px'; mk.style.top = s.py+'px'; mk.style.borderColor = s.hex;
   $('tSw').style.background = s.hex; $('tHex').textContent = s.hex.toUpperCase(); $('resultCard').hidden = false;
   $('directColor').value = s.hex;
   if(final) setTarget(s.hex);
@@ -493,7 +486,7 @@ function pick(ev, final){
 cv.addEventListener('pointerdown', e=>{ dragging = true; cv.setPointerCapture(e.pointerId); pick(e,false); });
 cv.addEventListener('pointermove', e=>{ if(dragging) pick(e,false); });
 cv.addEventListener('pointerup',   e=>{ if(dragging){ dragging=false; pick(e,true); } });
-cv.addEventListener('pointercancel', ()=>{ dragging=false; $('loupe').style.display='none'; });
+cv.addEventListener('pointercancel', ()=>{ dragging=false; });
 $('regFromTarget').addEventListener('click', ()=>{ if(target) openDlg(null, target.hex); });
 
 /* ================= 絵の具の管理 ================= */
