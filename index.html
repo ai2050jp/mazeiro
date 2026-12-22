@@ -311,7 +311,7 @@ input[type=range]{min-width:0}
         <span class="sub">指で動かすと位置、2本指で大きさ</span>
       </div>
       <div class="row" style="margin-top:10px">
-        <span class="sub grow">実物の写真は、次に絵を撮りなおしたときも重ねられるように、この端末の中にだけ保存します（外には送りません）。絵の写真は保存しません。</span>
+        <span class="sub grow">実物の写真と絵の写真は、次に開いたときも続きから使えるように、この端末の中にだけ保存します（外には送りません）。</span>
         <button class="danger" id="cmpClear">消す</button>
       </div>
     </div>
@@ -942,7 +942,8 @@ $('quizBody').addEventListener('click', e=>{
 
 /* ================= くらべる ================= */
 /* 流れ：① 絵を撮って四隅を合わせる → ② その絵をカメラに重ねて実物を撮る → ③ 見くらべる */
-const CMP_KEY = 'mazeiro.cmp.v2';
+const CMP_KEY = 'mazeiro.cmp.v2';      // 実物の写真（紙の枠に合わせたもの）
+const ART_KEY = 'mazeiro.cmpart.v1';   // 絵の写真（四隅を合わせて平らにしたもの）
 const cmp = {raw:null, quad:null, art:null, sub:null, adj:{s:1,x:0,y:0}, W:0, H:0};
 const mkCanvas = (w,h)=>{ const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w)); c.height=Math.max(1,Math.round(h)); return c; };
 function toCanvas(img, max){
@@ -1118,10 +1119,13 @@ $('quadOk').addEventListener('click', ()=>{
   if(!a){ cmpMsg('四隅の位置が重なっています。○ を紙の四隅に広げてください。'); return; }
   cmp.art = a; cmp.W = W; cmp.H = H;
   if(cmp.sub && pr) saveSub();   // 枠の比が変わったので、保存してある実物の写真も新しい枠で保存しなおす
+  let artSaved = true;
+  try{ localStorage.setItem(ART_KEY, a.toDataURL('image/jpeg', 0.85)); }catch(e){ artSaved = false; }
   $('quadBox').hidden = true; $('quadRedo').hidden = false;
   $('cmpSubCard').hidden = false; $('cmpViewCard').hidden = false;
   $('ovAlpha').value = 50;
-  cmpMsg(dropped ? '紙の形が前と違うので、前に撮った実物の写真は外しました。②で実物を撮りなおしてください。' : '');
+  cmpMsg(dropped ? '紙の形が前と違うので、前に撮った実物の写真は外しました。②で実物を撮りなおしてください。'
+       : artSaved ? '' : '絵の写真をこの端末に保存できませんでした。ページを閉じると消えます。');
   drawOv();
   (cmp.sub ? $('cmpViewCard') : $('cmpSubCard')).scrollIntoView({behavior:'smooth', block:'start'});
 });
@@ -1241,17 +1245,26 @@ $('ovReset').addEventListener('click', ()=>{ cmp.adj = {s:1,x:0,y:0}; drawOv(); 
 }
 twoPress($('cmpClear'), 'もう一度押すと消す', ()=>{
   liveStop();
-  try{ localStorage.removeItem(CMP_KEY); }catch(e){}
+  try{ localStorage.removeItem(CMP_KEY); localStorage.removeItem(ART_KEY); }catch(e){}
   Object.assign(cmp, {raw:null, quad:null, art:null, sub:null, adj:{s:1,x:0,y:0}, W:0, H:0});
   for(const id of ['quadBox','quadRedo','cmpSubCard','cmpViewCard']) $(id).hidden = true;
   cmpMsg('', 'subMsg'); cmpMsg('写真を消しました。');
 });
 try{
-  const saved = localStorage.getItem(CMP_KEY);
-  if(saved){ const img = new Image();
-    img.onload = ()=>{ cmp.sub = toCanvas(img, 1600); cmp.W = cmp.sub.width; cmp.H = cmp.sub.height;
-      $('cmpViewCard').hidden = false; cmpMsg('前に撮った実物の写真が残っています。絵を撮ると重ねられます。'); drawOv(); };
-    img.src = saved; }
+  // 保存してある実物の写真と絵の写真を読みもどす
+  const load = key => new Promise(res=>{
+    const d = localStorage.getItem(key); if(!d) return res(null);
+    const img = new Image(); img.onload = ()=>res(toCanvas(img, 1600)); img.onerror = ()=>res(null); img.src = d;
+  });
+  Promise.all([load(CMP_KEY), load(ART_KEY)]).then(([sub, art])=>{
+    if(cmp.W || (!sub && !art)) return;   // もう新しく撮りはじめていたら、そちらを優先
+    cmp.sub = sub; cmp.art = art;
+    const f = art || sub; cmp.W = f.width; cmp.H = f.height;   // 枠は絵に合わせる
+    $('cmpViewCard').hidden = false; $('cmpSubCard').hidden = !art;
+    cmpMsg(art ? '前に撮った絵が残っています。描き進めたら、絵を撮りなおしてください。'
+               : '前に撮った実物の写真が残っています。絵を撮ると重ねられます。');
+    drawOv();
+  });
   localStorage.removeItem('mazeiro.cmp.v1');
 }catch(e){}
 
