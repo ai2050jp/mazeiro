@@ -189,6 +189,16 @@ input[type=text]{font:inherit;width:100%;padding:10px;border:1px solid var(--lin
       <p class="sub" style="margin:10px 0 0">タップで編集・削除。紙に塗った色見本を撮影して「色をさがす」から登録すると、より正確になります。</p>
     </div>
     <div class="card">
+      <h2>セットから登録</h2>
+      <select id="setSel" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid #bbb;background:#fff;color:inherit"></select>
+      <div class="chips" id="setPreview" style="margin:10px 0"></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button class="primary" id="setReplace">このセットに入れかえる</button>
+        <button id="setAdd">今のリストに足す</button>
+      </div>
+      <p class="sub" id="setNote" style="margin:10px 0 0"></p>
+    </div>
+    <div class="card">
       <h2>よくある絵の具から追加</h2>
       <div class="chips" id="presetChips"></div>
     </div>
@@ -271,6 +281,46 @@ const PRESETS = [
   {name:'ブラック（黒）', hex:'#26241F', t:1},
 ];
 const STARTER = [0,1,2,3,4,5,6,7,8,9,10,11]; // はじめの12色（アムステルダム）
+
+/* メーカーのセット（色は目安）。c: [名前, 色, 着色力] */
+const SETS = [
+  {name:'アクリル｜アムステルダム 12色（AAC-12）', c: STARTER.map(i=>[PRESETS[i].name, PRESETS[i].hex, PRESETS[i].t])},
+  {name:'アクリル｜リキテックス レギュラー 伝統色12色', c:[
+    ['065 チタニウムホワイト','#F7F6F0',2],['020 イエローミディアムアゾ','#F7C417',1],['017 ビビッドレッドオレンジ','#EE5A1E',1],
+    ['008 ナフソールレッドライト','#D8262B',1],['010 ナフソールクリムソン','#B5192F',1],['050 バーントシェンナ','#7A3B24',1],
+    ['027 パーマネントグリーンライト','#3FA535',1],['030 フタロシアニングリーン','#0B5F4A',2],['042 フタロシアニンブルー','#123F8C',2],
+    ['043 ウルトラマリンブルー','#26348C',1],['045 ディオキサジンパープル','#3B1F6B',2],['057 マースブラック','#232220',1]]},
+  {name:'アクリルガッシュ｜ターナー 12色スクールセット', c:[
+    ['ホワイト','#F7F6F0',2],['パーマネントレモン','#F5E23A',1],['パーマネントイエローディープ','#F7B51E',1],
+    ['パーマネントスカーレット','#E2402B',1],['パーマネントレッド','#CC1F2D',1],['バーントシェンナ','#8A4B2A',1],
+    ['パーマネントグリーンライト','#56B040',1],['パーマネントグリーンミドル','#1E8A4C',1],['スカイブルー','#2E9AD6',1],
+    ['コバルトブルー（ヒュー）','#2456A6',1],['バイオレット','#5B3285',1],['ジェットブラック','#1F1E1E',1]]},
+  {name:'アクリルガッシュ｜ホルベイン アクリラガッシュ 12色', c:[
+    ['チタニウムホワイト','#F7F6F0',2],['レモンイエロー','#F5E23A',1],['ディープイエロー','#F7B51E',1],
+    ['スカーレット','#E2402B',1],['カーマイン','#C21F3A',1],['バーントシェンナ','#8A4B2A',1],
+    ['ライトグリーン','#56B040',1],['ビリジアン','#1F7A5C',1],['スカイブルー','#2E9AD6',1],
+    ['ウルトラマリンブルー','#2B3A8F',1],['バイオレット','#5B3285',1],['ジェットブラック','#1F1E1E',1]]},
+  {name:'油絵具｜ホルベイン 油絵具 12色', c:[
+    ['パーマネントホワイトSF','#F8F8F4',2],['パーマネントイエローライト','#FBD23C',1],['イエローオーカー','#A8792C',1],
+    ['バーミリオン（ヒュー）','#E93323',1],['クリムソンレーキ','#8E1230',1],['バーントシェンナ','#6A3220',1],
+    ['バーントアンバー','#3B2A22',1],['パーマネントグリーンペール','#47A53C',1],['ビリジャン（ヒュー）','#0F5B4D',1],
+    ['コバルトブルー（ヒュー）','#1C3A9A',1],['ウルトラマリンブルー','#14208C',1],['アイボリブラック','#1C1C1C',1]]},
+  {name:'油絵具｜クサカベ 習作用 S-12', c:[
+    ['パーマネントホワイト','#F8F8F4',2],['パーマネントイエローレモン','#F5E23A',1],['パーマネントイエローディープ','#F7B51E',1],
+    ['イエローオーカー','#B0812E',1],['ピュアレッド','#D3202A',1],['ローズマダー','#B01E3C',1],
+    ['バーントシェンナ','#74391F',1],['パーマネントグリーンライト','#4FA83D',1],['ビリジャン（ヒュー）','#126350',1],
+    ['コバルトブルー（ヒュー）','#2148A0',1],['ウルトラマリン','#1E2A8C',1],['アイボリーブラック','#1C1C1C',1]]},
+  {name:'油絵具｜ウィンザー＆ニュートン ウィントン 10色', c:[
+    ['チタニウムホワイト','#F8F8F4',2],['カドミウムイエローペール（ヒュー）','#F8D423',1],['イエローオーカー','#B0812E',1],
+    ['カドミウムレッドディープ（ヒュー）','#B81E28',1],['バーントシェンナ','#74391F',1],['バーントアンバー','#3B2A22',1],
+    ['ビリジアン（ヒュー）','#126350',1],['フタロブルー','#123F8C',2],['フレンチウルトラマリン','#1E2A8C',1],
+    ['アイボリーブラック','#1C1C1C',1]]},
+  {name:'透明水彩｜ホルベイン 透明水彩 12色（W401）', note:'透明水彩は白を混ぜずに水でうすめて明るくします。配合の「白」は「水でうすめる量」と読みかえてください。', c:[
+    ['チャイニーズホワイト','#F8F8F4',1],['パーマネントイエローライト','#FBD23C',1],['イエローオーカー','#B98A36',1],
+    ['バーミリオン','#E5432A',1],['クリムソンレーキ','#A8183A',1],['バーントシェンナ','#8A4B2A',1],
+    ['バーントアンバー','#4E3424',1],['パーマネントグリーンNo.1','#4FA83D',1],['ビリジアン','#1F7A5C',1],
+    ['コバルトブルー','#2456A6',1],['プルシャンブルー','#1B2F55',2],['アイボリーブラック','#22211F',1]]},
+];
 
 let paints = loadPaints();
 function uid(){ return Math.random().toString(36).slice(2,10); }
@@ -570,10 +620,11 @@ function renderPaints(){
   $('plist').innerHTML = paints.map((p,i)=>
     `<button class="paint" data-i="${i}"><span class="dot" style="background:${p.hex}"></span><span>${esc(p.name)}</span></button>`
   ).join('') || '<p class="sub">まだ登録がありません。</p>';
-  const rest = PRESETS.filter(q=>!paints.some(p=>p.name===q.name));
+  const rest = PRESETS.slice(STARTER.length).filter(q=>!paints.some(p=>p.name===q.name));
   $('presetChips').innerHTML = rest.map(q=>
     `<button class="chip" data-name="${esc(q.name)}"><span class="dot" style="background:${q.hex}"></span>${esc(q.name)}</button>`
   ).join('') || '<span class="sub">すべて追加済みです。</span>';
+  if(typeof renderSet==='function' && $('setSel').options.length) renderSet();
 }
 $('plist').addEventListener('click', e=>{ const b=e.target.closest('.paint'); if(b) openDlg(+b.dataset.i); });
 $('presetChips').addEventListener('click', e=>{
@@ -582,6 +633,45 @@ $('presetChips').addEventListener('click', e=>{
   paints.push({id:uid(), ...q}); savePaints();
 });
 $('addPaint').addEventListener('click', ()=>openDlg(null));
+
+/* セットから登録 */
+$('setSel').innerHTML = SETS.map((s,i)=>`<option value="${i}">${esc(s.name)}</option>`).join('');
+function renderSet(){
+  const s = SETS[+$('setSel').value];
+  $('setPreview').innerHTML = s.c.map((c,i)=>{
+    const has = paints.some(p=>p.name===c[0]);
+    return `<button class="chip" data-i="${i}"${has?' disabled style="opacity:.45"':''}><span class="dot" style="background:${c[1]}"></span>${has?'✓ ':''}${esc(c[0])}</button>`;
+  }).join('');
+}
+function setNoteDefault(){
+  const s = SETS[+$('setSel').value];
+  $('setNote').textContent = (s.note ? s.note+' ' : '') + '色をタップすると1色ずつ追加できます。色は目安です。';
+}
+$('setSel').addEventListener('change', ()=>{ renderSet(); setNoteDefault(); }); renderSet(); setNoteDefault();
+$('setPreview').addEventListener('click', e=>{
+  const b = e.target.closest('.chip'); if(!b || b.disabled) return;
+  const c = SETS[+$('setSel').value].c[+b.dataset.i];
+  paints.push({id:uid(), name:c[0], hex:c[1], t:c[2]}); savePaints();
+});
+const setPaints = () => SETS[+$('setSel').value].c.map(c=>({id:uid(), name:c[0], hex:c[1], t:c[2]}));
+let replaceArmed = 0;
+function disarmReplace(){ clearTimeout(replaceArmed); replaceArmed = 0; $('setReplace').textContent = 'このセットに入れかえる'; }
+$('setReplace').addEventListener('click', ()=>{
+  if(paints.length && !replaceArmed){
+    $('setReplace').textContent = `今の${paints.length}色を消して入れかえる（もう一度押す）`;
+    replaceArmed = setTimeout(disarmReplace, 5000);
+    return;
+  }
+  disarmReplace();
+  paints = setPaints(); savePaints();
+  $('setNote').textContent = `${paints.length}色に入れかえました。`;
+});
+$('setSel').addEventListener('change', disarmReplace);
+$('setAdd').addEventListener('click', ()=>{
+  const add = setPaints().filter(q=>!paints.some(p=>p.name===q.name));
+  paints.push(...add); savePaints();
+  $('setNote').textContent = add.length ? `${add.length}色を足しました。` : 'このセットの色はすべて登録済みです。';
+});
 
 let editIdx = null, fT = 1;
 function setStr(t){ fT = t; $('fStr').querySelectorAll('button').forEach(b=>b.classList.toggle('on', +b.dataset.t===t)); }
@@ -598,8 +688,12 @@ function openDlg(idx, hex){
 }
 $('dlgCancel').addEventListener('click', ()=>$('dlg').close());
 $('dlgDel').addEventListener('click', ()=>{
-  if(editIdx!=null && confirm(`「${paints[editIdx].name}」を削除しますか？`)){ paints.splice(editIdx,1); $('dlg').close(); savePaints(); }
+  if(editIdx==null) return;
+  const b = $('dlgDel');
+  if(!b.dataset.armed){ b.dataset.armed = '1'; b.dataset.label = b.textContent; b.textContent = 'もう一度押すと削除'; return; }
+  paints.splice(editIdx,1); $('dlg').close(); savePaints();
 });
+$('dlg').addEventListener('close', ()=>{ const b=$('dlgDel'); if(b.dataset.armed){ b.textContent = b.dataset.label; delete b.dataset.armed; } });
 $('dlgForm').addEventListener('submit', ()=>{
   const name = $('fName').value.trim(); if(!name) return;
   const data = {name, hex:$('fColor').value.toLowerCase(), t:fT};
