@@ -232,6 +232,7 @@ input[type=range]{min-width:0}
         <div class="row">
           <button id="quadAuto">自動で探す</button>
           <button id="quadFull">写真全体</button>
+          <button id="quadRot">90°回す</button>
           <button class="primary grow" id="quadOk">これで決める</button>
         </div>
       </div>
@@ -1003,6 +1004,11 @@ for(const id of ['cmpArtCam','cmpArtSel'])
   $(id).addEventListener('change', e=>{ const f=e.target.files[0]; if(f) fileToCanvas(f, 1600, startQuad); e.target.value=''; });
 $('quadAuto').addEventListener('click', ()=>{ const q = detectQuad(cmp.raw); if(q) cmp.quad = q; cmpMsg(q ? '' : NO_QUAD); drawQuad(); });
 $('quadFull').addEventListener('click', ()=>{ cmp.quad = insetQuad(cmp.raw, 0); drawQuad(); });
+$('quadRot').addEventListener('click', ()=>{   // 机に置いて真上から撮ると写真が横倒しになることがあるので、手で回せるようにする
+  const s = cmp.raw, c = mkCanvas(s.height, s.width), x = c.getContext('2d');
+  x.translate(c.width, 0); x.rotate(Math.PI/2); x.drawImage(s, 0, 0);
+  startQuad(c);
+});
 {
   let drag = null;
   const pos = e => { const rc = quadCv.getBoundingClientRect(); return {x:(e.clientX-rc.left)/rc.width*cmp.raw.width, y:(e.clientY-rc.top)/rc.height*cmp.raw.height}; };
@@ -1050,17 +1056,23 @@ function warpQuad(art, quad, W, H){
   oc.putImageData(od,0,0); return out;
 }
 $('quadOk').addEventListener('click', ()=>{
-  let W = cmp.W, H = cmp.H;
-  if(!cmp.sub){   // 実物の写真がまだなければ、絵の四隅から紙の縦横比を決める
-    const q = cmp.quad, w = (pdist(q[0],q[1])+pdist(q[3],q[2]))/2, h = (pdist(q[0],q[3])+pdist(q[1],q[2]))/2;
-    const s = Math.min(1, 1200/Math.max(w,h,1)); W = Math.round(w*s); H = Math.round(h*s);
+  // 絵の四隅から紙の縦横比を決める
+  const q = cmp.quad, qw = (pdist(q[0],q[1])+pdist(q[3],q[2]))/2, qh = (pdist(q[0],q[3])+pdist(q[1],q[2]))/2;
+  const qs = Math.min(1, 1200/Math.max(qw,qh,1));
+  let W = Math.round(qw*qs), H = Math.round(qh*qs), dropped = false;
+  if(cmp.sub){
+    // 前に撮った実物の写真と紙の形がほぼ同じなら、同じ絵の続きとして前の枠をそのまま使う。
+    // 形が違う（縦長と横長など）なら別の絵なので、前の写真は外して新しい枠にする。
+    if(qh>0 && Math.abs(Math.log((qw/qh)/(cmp.W/cmp.H))) < 0.12){ W = cmp.W; H = cmp.H; }
+    else { cmp.sub = null; cmp.adj = {s:1,x:0,y:0}; dropped = true; }
   }
   const a = (W>=8 && H>=8) ? warpQuad(cmp.raw, cmp.quad, W, H) : null;
   if(!a){ cmpMsg('四隅の位置が重なっています。○ を紙の四隅に広げてください。'); return; }
   cmp.art = a; cmp.W = W; cmp.H = H;
   $('quadBox').hidden = true; $('quadRedo').hidden = false;
   $('cmpSubCard').hidden = false; $('cmpViewCard').hidden = false;
-  $('ovAlpha').value = 50; cmpMsg('');
+  $('ovAlpha').value = 50;
+  cmpMsg(dropped ? '紙の形が前と違うので、前に撮った実物の写真は外しました。②で実物を撮りなおしてください。' : '');
   drawOv();
   (cmp.sub ? $('cmpViewCard') : $('cmpSubCard')).scrollIntoView({behavior:'smooth', block:'start'});
 });
