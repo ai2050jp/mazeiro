@@ -229,6 +229,32 @@ input[type=range]{min-width:0}
       <div id="quadBox" hidden>
         <canvas id="quadCv" class="cmpcv"></canvas>
         <p class="sub" style="margin:8px 0">4つの ○ を紙の四隅に合わせます。○ の近くを押したまま動かせます。絵はなるべく正面から撮ってください（斜めだと縦横の比がずれます）。</p>
+        <div class="row" style="margin-bottom:8px">
+          <span class="sub">紙の形</span>
+          <select id="paperSel" class="sel">
+            <option value="auto">自動（写真から決める）</option>
+            <option value="1.4142">A4・A3・B5・B4など</option>
+            <option value="1.4147">画用紙 四つ切・八つ切</option>
+            <option value="1.48">はがき</option>
+            <option value="1.437">SM（サムホール）</option>
+            <option value="1.286">F0</option>
+            <option value="1.241">F3</option>
+            <option value="1.376">F4</option>
+            <option value="1.289">F6</option>
+            <option value="1.197">F8</option>
+            <option value="1.165">F10</option>
+            <option value="1.212">F12</option>
+            <option value="1.23">F15</option>
+            <option value="1.2">F20</option>
+            <option value="1.128">色紙</option>
+            <option value="1">正方形</option>
+            <option value="custom">寸法を入れる</option>
+          </select>
+          <span id="paperCustom" hidden class="row" style="gap:4px">
+            <span class="sub">長い辺</span><input type="number" id="paperL" class="num" value="41" min="1" step="0.1">
+            <span class="sub">短い辺</span><input type="number" id="paperS" class="num" value="31.8" min="1" step="0.1">
+          </span>
+        </div>
         <div class="row">
           <button id="quadAuto">自動で探す</button>
           <button id="quadFull">写真全体</button>
@@ -1055,20 +1081,43 @@ function warpQuad(art, quad, W, H){
   }
   oc.putImageData(od,0,0); return out;
 }
+/* 紙の規格（長い辺÷短い辺）。自動のときは null */
+const PAPER_KEY = 'mazeiro.paper.v1';
+function paperRatio(){
+  const v = $('paperSel').value;
+  if(v==='auto') return null;
+  if(v==='custom'){ const a = +$('paperL').value, b = +$('paperS').value; return (a>0 && b>0) ? Math.max(a,b)/Math.min(a,b) : null; }
+  return +v;
+}
+function savePaper(){
+  $('paperCustom').hidden = $('paperSel').value!=='custom';
+  try{ localStorage.setItem(PAPER_KEY, JSON.stringify({i:$('paperSel').selectedIndex, l:$('paperL').value, s:$('paperS').value})); }catch(e){}
+}
+for(const id of ['paperSel','paperL','paperS']) $(id).addEventListener('input', savePaper);
+try{
+  const p = JSON.parse(localStorage.getItem(PAPER_KEY));
+  if(p){ $('paperSel').selectedIndex = Math.max(0, p.i|0); if(p.l) $('paperL').value = p.l; if(p.s) $('paperS').value = p.s; $('paperCustom').hidden = $('paperSel').value!=='custom'; }
+}catch(e){}
 $('quadOk').addEventListener('click', ()=>{
   // 絵の四隅から紙の縦横比を決める
   const q = cmp.quad, qw = (pdist(q[0],q[1])+pdist(q[3],q[2]))/2, qh = (pdist(q[0],q[3])+pdist(q[1],q[2]))/2;
   const qs = Math.min(1, 1200/Math.max(qw,qh,1));
   let W = Math.round(qw*qs), H = Math.round(qh*qs), dropped = false;
+  const pr = paperRatio();
+  if(pr){   // 紙の規格で縦横比を固定する。縦長か横長かは写真の四隅から決める
+    const L = Math.max(W,H), S = Math.round(L/pr);
+    if(qw>=qh){ W = L; H = S; } else { W = S; H = L; }
+  }
   if(cmp.sub){
-    // 前に撮った実物の写真と紙の形がほぼ同じなら、同じ絵の続きとして前の枠をそのまま使う。
+    // 前に撮った実物の写真と紙の形がほぼ同じなら、同じ絵の続きとして前の写真を残す。
     // 形が違う（縦長と横長など）なら別の絵なので、前の写真は外して新しい枠にする。
-    if(qh>0 && Math.abs(Math.log((qw/qh)/(cmp.W/cmp.H))) < 0.12){ W = cmp.W; H = cmp.H; }
+    if(H>0 && Math.abs(Math.log((W/H)/(cmp.W/cmp.H))) < 0.12){ if(!pr){ W = cmp.W; H = cmp.H; } }
     else { cmp.sub = null; cmp.adj = {s:1,x:0,y:0}; dropped = true; }
   }
   const a = (W>=8 && H>=8) ? warpQuad(cmp.raw, cmp.quad, W, H) : null;
   if(!a){ cmpMsg('四隅の位置が重なっています。○ を紙の四隅に広げてください。'); return; }
   cmp.art = a; cmp.W = W; cmp.H = H;
+  if(cmp.sub && pr) saveSub();   // 枠の比が変わったので、保存してある実物の写真も新しい枠で保存しなおす
   $('quadBox').hidden = true; $('quadRedo').hidden = false;
   $('cmpSubCard').hidden = false; $('cmpViewCard').hidden = false;
   $('ovAlpha').value = 50;
