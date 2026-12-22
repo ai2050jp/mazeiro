@@ -86,6 +86,13 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
 input[type=text]{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px}
 
+/* くらべる */
+.cmpcv{display:block;max-width:100%;max-height:62vh;margin:10px auto 0;border-radius:10px;touch-action:none;background:#D9D7D2}
+.sel{font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line);background:#fff;color:inherit;min-height:44px}
+.num{font:inherit;width:64px;padding:8px 6px;border-radius:10px;border:1px solid var(--line)}
+label.chk{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:14px;color:var(--ink);min-height:36px}
+label.chk input{width:20px;height:20px}
+input[type=range]{min-width:0}
 .qr svg{width:200px;height:200px;max-width:70%;display:block;margin:0 auto}
 /* quiz */
 .duo{display:flex;height:130px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
@@ -208,11 +215,95 @@ input[type=text]{font:inherit;width:100%;padding:10px;border:1px solid var(--lin
       <p class="sub" style="margin:6px 0 0">スマホのカメラで読み取ると開きます<br>https://ai2050jp.github.io/mazeiro/</p>
     </div>
   </section>
+
+  <!-- ===== くらべる ===== -->
+  <section class="tab" id="tab-cmp">
+    <div class="card">
+      <h2>① 被写体の写真と、描く範囲</h2>
+      <div class="row">
+        <label class="btn primary grow" style="margin:0;color:#fff">📷 被写体を撮る
+          <input type="file" id="cmpSubCam" accept="image/*" capture="environment" hidden></label>
+        <label class="btn grow" style="margin:0;color:var(--ink)">🖼 写真を選ぶ
+          <input type="file" id="cmpSubSel" accept="image/*" hidden></label>
+      </div>
+      <div id="cropBox" hidden>
+        <canvas id="cropCv" class="cmpcv"></canvas>
+        <div class="row" style="margin-top:8px;flex-wrap:nowrap">
+          <span class="sub">枠の大きさ</span><input type="range" id="cropSize" min="10" max="100" value="100" class="grow">
+        </div>
+        <div class="row" style="margin-top:8px">
+          <span class="sub">枠の形</span>
+          <select id="cropRatio" class="sel">
+            <option value="photo">写真と同じ</option>
+            <option value="1">正方形</option>
+            <option value="0.7071">A4・B5など（たて）</option>
+            <option value="1.4142">A4・B5など（よこ）</option>
+            <option value="custom">紙の大きさを入れる</option>
+          </select>
+          <span id="cropCustom" hidden class="row" style="gap:4px">
+            <span class="sub">よこ</span><input type="number" id="cropW" class="num" value="41" min="1" step="0.1">
+            <span class="sub">たて</span><input type="number" id="cropH" class="num" value="31.8" min="1" step="0.1">
+          </span>
+        </div>
+        <p class="sub" style="margin:8px 0">枠を指で動かすと位置、2本指かスライダーで大きさが変わります。</p>
+        <button class="primary" id="cropOk" style="width:100%">この範囲で描く</button>
+      </div>
+      <div id="cmpSubDone" hidden class="row" style="margin-top:10px">
+        <span class="sub grow">描く範囲を決めました。</span>
+        <button id="cropRedo">範囲を決めなおす</button>
+        <button class="danger" id="cmpClear">消す</button>
+      </div>
+      <p class="sub" id="cmpMsg" style="margin:10px 0 0"></p>
+      <p class="sub" style="margin:10px 0 0">決めた範囲の画像は、次に開いたときのためにこの端末の中にだけ保存します（外には送りません）。絵の写真は保存しません。</p>
+    </div>
+
+    <div class="card" id="cmpViewCard" hidden>
+      <h2>② 見ながら描く・絵とくらべる</h2>
+      <canvas id="ovCv" class="cmpcv"></canvas>
+      <div class="row" id="ovAlphaRow" hidden style="margin-top:8px;flex-wrap:nowrap">
+        <span class="sub">被写体</span><input type="range" id="ovAlpha" min="0" max="100" value="50" class="grow"><span class="sub">絵</span>
+        <button id="ovFlip">切りかえ</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label class="chk"><input type="checkbox" id="ovGrid">マス目</label>
+        <label class="chk"><input type="checkbox" id="ovGray">白黒</label>
+        <label class="chk" id="ovAdjLabel" hidden><input type="checkbox" id="ovAdj">絵を動かして合わせる</label>
+      </div>
+      <div class="row" id="ovAdjRow" hidden style="margin-top:8px">
+        <span class="sub">絵の大きさ</span>
+        <button id="ovSmall" aria-label="絵を小さく" style="width:48px;font-size:20px">−</button>
+        <button id="ovBig" aria-label="絵を大きく" style="width:48px;font-size:20px">＋</button>
+        <button id="ovReset">元に戻す</button>
+        <span class="sub">指で動かすと位置、2本指で大きさ</span>
+      </div>
+    </div>
+
+    <div class="card" id="cmpArtCard" hidden>
+      <h2>③ 描いた絵を撮って重ねる</h2>
+      <div class="row">
+        <label class="btn primary grow" style="margin:0;color:#fff">📷 絵を撮る
+          <input type="file" id="cmpArtCam" accept="image/*" capture="environment" hidden></label>
+        <label class="btn grow" style="margin:0;color:var(--ink)">🖼 写真を選ぶ
+          <input type="file" id="cmpArtSel" accept="image/*" hidden></label>
+      </div>
+      <div id="quadBox" hidden>
+        <canvas id="quadCv" class="cmpcv"></canvas>
+        <p class="sub" style="margin:8px 0">4つの ○ を紙の四隅に合わせます。○ の近くを押したまま動かせます。</p>
+        <div class="row">
+          <button id="quadAuto">自動で探す</button>
+          <button id="quadFull">写真全体</button>
+          <button class="primary grow" id="quadOk">これで重ねる</button>
+        </div>
+      </div>
+      <button id="quadRedo" hidden style="margin-top:10px">四隅を合わせなおす</button>
+    </div>
+  </section>
 </main>
 
 <nav>
   <button data-tab="find" class="on"><span class="ic">🎯</span>色をさがす</button>
   <button data-tab="quiz"><span class="ic">❓</span>クイズ</button>
+  <button data-tab="cmp"><span class="ic">🖼</span>くらべる</button>
   <button data-tab="paints"><span class="ic">🎨</span>絵の具</button>
 </nav>
 
@@ -829,6 +920,283 @@ $('quizBody').addEventListener('click', e=>{
     showStat(); renderFour();
   }
 });
+
+/* ================= くらべる ================= */
+const CMP_KEY = 'mazeiro.cmp.v1';
+const cmp = {src:null, frame:null, ref:null, art:null, quad:null, warp:null, adj:{s:1,x:0,y:0}};
+const mkCanvas = (w,h)=>{ const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w)); c.height=Math.max(1,Math.round(h)); return c; };
+function toCanvas(img, max){
+  const w = img.naturalWidth||img.width, h = img.naturalHeight||img.height, s = Math.min(1, max/Math.max(w,h));
+  const c = mkCanvas(w*s, h*s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
+}
+function cmpMsg(t){ $('cmpMsg').textContent = t||''; }
+function fileToCanvas(f, max, cb){
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = ()=>{ cb(toCanvas(img, max)); URL.revokeObjectURL(url); };
+  img.onerror = ()=>{ URL.revokeObjectURL(url); cmpMsg('この画像は読みこめませんでした。'); };
+  img.src = url;
+}
+const pdist = (a,b)=>Math.hypot(a.x-b.x, a.y-b.y);
+function twoPress(btn, label2, fn){
+  const off = ()=>{ if(btn.dataset.armed){ btn.textContent = btn.dataset.label; delete btn.dataset.armed; } };
+  btn.addEventListener('click', ()=>{
+    if(!btn.dataset.armed){ btn.dataset.armed='1'; btn.dataset.label=btn.textContent; btn.textContent=label2; setTimeout(off, 5000); return; }
+    off(); fn();
+  });
+}
+
+/* --- ① 描く範囲の枠 --- */
+const cropCv = $('cropCv'), cropCtx = cropCv.getContext('2d');
+function cropRatio(){
+  const v = $('cropRatio').value;
+  if(v==='photo') return cmp.src.width/cmp.src.height;
+  if(v==='custom'){ const w=+$('cropW').value, h=+$('cropH').value; return (w>0 && h>0) ? w/h : cmp.src.width/cmp.src.height; }
+  return +v;
+}
+function setFrame(pct, cx, cy){
+  const W = cmp.src.width, H = cmp.src.height, r = cropRatio();
+  const m = W/H > r ? {w:H*r, h:H} : {w:W, h:W/r};
+  pct = Math.min(100, Math.max(10, pct));
+  const w = m.w*pct/100, h = m.h*pct/100, f = cmp.frame;
+  if(cx==null){ cx = f ? f.x+f.w/2 : W/2; cy = f ? f.y+f.h/2 : H/2; }
+  cmp.frame = {w, h, pct, x:Math.min(W-w, Math.max(0, cx-w/2)), y:Math.min(H-h, Math.max(0, cy-h/2))};
+  $('cropSize').value = Math.round(pct);
+  drawCrop();
+}
+function drawCrop(){
+  const s = cropCv.width/cmp.src.width, f = cmp.frame, c = cropCtx, W = cropCv.width, H = cropCv.height;
+  const x = f.x*s, y = f.y*s, w = f.w*s, h = f.h*s;
+  c.drawImage(cmp.src, 0, 0, W, H);
+  c.fillStyle = 'rgba(0,0,0,.6)';
+  c.fillRect(0,0,W,y); c.fillRect(0,y+h,W,H-y-h); c.fillRect(0,y,x,h); c.fillRect(x+w,y,W-x-w,h);
+  const lw = Math.max(2, W/300);
+  c.lineWidth = lw*2; c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeRect(x,y,w,h);
+  c.lineWidth = lw; c.strokeStyle = '#fff'; c.strokeRect(x,y,w,h);
+}
+function startCrop(c){
+  cmp.src = c; cmp.frame = null;
+  const s = Math.min(1, 1000/Math.max(c.width,c.height));
+  cropCv.width = Math.round(c.width*s); cropCv.height = Math.round(c.height*s);
+  $('cropRatio').value = 'photo'; $('cropCustom').hidden = true;
+  $('cropBox').hidden = false; $('cmpSubDone').hidden = true; cmpMsg('');
+  setFrame(100);
+}
+for(const id of ['cmpSubCam','cmpSubSel'])
+  $(id).addEventListener('change', e=>{ const f=e.target.files[0]; if(f) fileToCanvas(f, 2000, startCrop); e.target.value=''; });
+$('cropSize').addEventListener('input', e=>setFrame(+e.target.value));
+$('cropRatio').addEventListener('change', ()=>{ $('cropCustom').hidden = $('cropRatio').value!=='custom'; setFrame(cmp.frame.pct); });
+for(const id of ['cropW','cropH']) $(id).addEventListener('input', ()=>setFrame(cmp.frame.pct));
+{
+  const pts = new Map(); let g = null;
+  const pos = e => { const rc = cropCv.getBoundingClientRect(); return {x:(e.clientX-rc.left)/rc.width*cmp.src.width, y:(e.clientY-rc.top)/rc.height*cmp.src.height}; };
+  const start = ()=>{ const a=[...pts.values()], f=cmp.frame; g = a.length>=2 ? {d:pdist(a[0],a[1])||1, pct:f.pct} : {p:a[0], cx:f.x+f.w/2, cy:f.y+f.h/2}; };
+  cropCv.addEventListener('pointerdown', e=>{ cropCv.setPointerCapture(e.pointerId); pts.set(e.pointerId, pos(e)); start(); });
+  cropCv.addEventListener('pointermove', e=>{
+    if(!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, pos(e)); const a=[...pts.values()];
+    if(a.length>=2 && g.d) setFrame(g.pct*pdist(a[0],a[1])/g.d);
+    else if(a.length===1 && g.p) setFrame(cmp.frame.pct, g.cx+a[0].x-g.p.x, g.cy+a[0].y-g.p.y);
+  });
+  const end = e=>{ pts.delete(e.pointerId); if(pts.size) start(); };
+  cropCv.addEventListener('pointerup', end); cropCv.addEventListener('pointercancel', end);
+  cropCv.addEventListener('wheel', e=>{ e.preventDefault(); setFrame(cmp.frame.pct*(e.deltaY<0 ? 1.06 : 1/1.06)); }, {passive:false});
+}
+function setRef(c, save){
+  cmp.ref = c; cmp.warp = null; cmp.adj = {s:1,x:0,y:0};
+  let msg = '';
+  if(save){ try{ localStorage.setItem(CMP_KEY, c.toDataURL('image/jpeg', 0.85)); }catch(e){ msg = 'この端末には保存できませんでした。ページを閉じると範囲が消えます。'; } }
+  $('cropBox').hidden = true; $('cmpSubDone').hidden = false;
+  $('cmpViewCard').hidden = false; $('cmpArtCard').hidden = false;
+  $('quadBox').hidden = true; $('quadRedo').hidden = true;
+  cmpMsg(msg); drawOv();
+}
+$('cropOk').addEventListener('click', ()=>{
+  const f = cmp.frame, s = Math.min(1, 1200/Math.max(f.w,f.h)), c = mkCanvas(f.w*s, f.h*s);
+  c.getContext('2d').drawImage(cmp.src, f.x, f.y, f.w, f.h, 0, 0, c.width, c.height);
+  setRef(c, true);
+});
+$('cropRedo').addEventListener('click', ()=>{
+  if(!cmp.src){ cmpMsg('元の写真が残っていません。上のボタンで被写体の写真をもう一度読みこんでください。'); return; }
+  $('cropBox').hidden = false; $('cmpSubDone').hidden = true; drawCrop();
+});
+twoPress($('cmpClear'), 'もう一度押すと消す', ()=>{
+  try{ localStorage.removeItem(CMP_KEY); }catch(e){}
+  Object.assign(cmp, {src:null, frame:null, ref:null, art:null, quad:null, warp:null, adj:{s:1,x:0,y:0}});
+  for(const id of ['cropBox','cmpSubDone','cmpViewCard','cmpArtCard']) $(id).hidden = true;
+  cmpMsg('被写体の画像を消しました。');
+});
+
+/* --- ② 見る・重ねる --- */
+const ovCv = $('ovCv'), ovCtx = ovCv.getContext('2d');
+function drawOv(){
+  const r = cmp.ref; if(!r) return;
+  if(ovCv.width!==r.width || ovCv.height!==r.height){ ovCv.width = r.width; ovCv.height = r.height; }
+  const c = ovCtx, W = r.width, H = r.height, has = !!cmp.warp, adjOn = has && $('ovAdj').checked;
+  c.globalAlpha = 1; c.drawImage(r, 0, 0);
+  if(has){
+    const a = cmp.adj;
+    c.save(); c.globalAlpha = $('ovAlpha').value/100;
+    c.translate(W/2+a.x, H/2+a.y); c.scale(a.s, a.s); c.drawImage(cmp.warp, -W/2, -H/2); c.restore();
+  }
+  if($('ovGrid').checked){
+    const lw = Math.max(1.5, Math.max(W,H)/500);
+    for(const [col,wd] of [['rgba(0,0,0,.55)',lw*2],['rgba(255,255,255,.9)',lw]]){
+      c.strokeStyle = col; c.lineWidth = wd; c.beginPath();
+      for(let i=1;i<4;i++){ c.moveTo(W*i/4,0); c.lineTo(W*i/4,H); c.moveTo(0,H*i/4); c.lineTo(W,H*i/4); }
+      c.stroke();
+    }
+  }
+  ovCv.style.filter = $('ovGray').checked ? 'grayscale(1)' : '';
+  ovCv.style.touchAction = adjOn ? 'none' : 'auto';
+  $('ovAlphaRow').hidden = !has; $('ovAdjLabel').hidden = !has; $('ovAdjRow').hidden = !adjOn;
+}
+for(const id of ['ovAlpha','ovGrid','ovGray','ovAdj']) $(id).addEventListener('input', drawOv);
+$('ovFlip').addEventListener('click', ()=>{ $('ovAlpha').value = +$('ovAlpha').value>=50 ? 0 : 100; drawOv(); });
+function ovScale(k){ cmp.adj.s = Math.min(4, Math.max(0.25, cmp.adj.s*k)); drawOv(); }
+$('ovSmall').addEventListener('click', ()=>ovScale(1/1.02));
+$('ovBig').addEventListener('click', ()=>ovScale(1.02));
+$('ovReset').addEventListener('click', ()=>{ cmp.adj = {s:1,x:0,y:0}; drawOv(); });
+{
+  const pts = new Map(); let g = null;
+  const on = ()=>cmp.warp && $('ovAdj').checked;
+  const pos = e => { const rc = ovCv.getBoundingClientRect(); return {x:(e.clientX-rc.left)/rc.width*ovCv.width, y:(e.clientY-rc.top)/rc.height*ovCv.height}; };
+  const start = ()=>{ const a=[...pts.values()], j=cmp.adj; g = a.length>=2 ? {d:pdist(a[0],a[1])||1, s:j.s} : {p:a[0], x:j.x, y:j.y}; };
+  ovCv.addEventListener('pointerdown', e=>{ if(!on()) return; ovCv.setPointerCapture(e.pointerId); pts.set(e.pointerId, pos(e)); start(); });
+  ovCv.addEventListener('pointermove', e=>{
+    if(!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, pos(e)); const a=[...pts.values()];
+    if(a.length>=2 && g.d) cmp.adj.s = Math.min(4, Math.max(0.25, g.s*pdist(a[0],a[1])/g.d));
+    else if(a.length===1 && g.p){ cmp.adj.x = g.x+a[0].x-g.p.x; cmp.adj.y = g.y+a[0].y-g.p.y; }
+    drawOv();
+  });
+  const end = e=>{ pts.delete(e.pointerId); if(pts.size) start(); };
+  ovCv.addEventListener('pointerup', end); ovCv.addEventListener('pointercancel', end);
+  ovCv.addEventListener('wheel', e=>{ if(!on()) return; e.preventDefault(); ovScale(e.deltaY<0 ? 1.02 : 1/1.02); }, {passive:false});
+}
+
+/* --- ③ 絵の四隅 --- */
+const quadCv = $('quadCv'), quadCtx = quadCv.getContext('2d');
+const QNAMES = ['左上','右上','右下','左下'];
+function insetQuad(c, k){ const W=c.width, H=c.height; return [{x:W*k,y:H*k},{x:W*(1-k),y:H*k},{x:W*(1-k),y:H*(1-k)},{x:W*k,y:H*(1-k)}]; }
+function detectQuad(c){   // 明るい紙が暗めの背景にのっている写真を想定した、かんたんな検出
+  const s = Math.min(1, 160/Math.max(c.width,c.height)), w = Math.round(c.width*s), h = Math.round(c.height*s);
+  const t = mkCanvas(w,h), tc = t.getContext('2d'); tc.drawImage(c,0,0,w,h);
+  const d = tc.getImageData(0,0,w,h).data, n = w*h, L = new Uint8Array(n), hist = new Array(256).fill(0);
+  for(let i=0;i<n;i++){ const v = (d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10|0; L[i]=v; hist[v]++; }
+  let sum=0; for(let i=0;i<256;i++) sum += i*hist[i];
+  let sb=0, wb=0, best=-1, T=128;
+  for(let i=0;i<256;i++){ wb+=hist[i]; if(!wb) continue; const wf=n-wb; if(!wf) break; sb+=i*hist[i];
+    const mb=sb/wb, mf=(sum-sb)/wf, v=wb*wf*(mb-mf)*(mb-mf); if(v>best){ best=v; T=i; } }
+  const lab = new Int32Array(n), st = new Int32Array(n); let bestN=0, bestL=0, cur=0;
+  for(let i=0;i<n;i++){
+    if(L[i]<=T || lab[i]) continue;
+    cur++; let sp=0, cnt=0; st[sp++]=i; lab[i]=cur;
+    while(sp){ const p=st[--sp]; cnt++; const x=p%w, y=(p-x)/w;
+      if(x>0 && L[p-1]>T && !lab[p-1]){ lab[p-1]=cur; st[sp++]=p-1; }
+      if(x<w-1 && L[p+1]>T && !lab[p+1]){ lab[p+1]=cur; st[sp++]=p+1; }
+      if(y>0 && L[p-w]>T && !lab[p-w]){ lab[p-w]=cur; st[sp++]=p-w; }
+      if(y<h-1 && L[p+w]>T && !lab[p+w]){ lab[p+w]=cur; st[sp++]=p+w; } }
+    if(cnt>bestN){ bestN=cnt; bestL=cur; }
+  }
+  if(bestN < n*0.12 || bestN > n*0.95) return null;
+  const q = [null,null,null,null], sc = [Infinity,-Infinity,-Infinity,Infinity];
+  for(let i=0;i<n;i++){ if(lab[i]!==bestL) continue; const x=i%w, y=(i-x)/w;
+    if(x+y<sc[0]){ sc[0]=x+y; q[0]={x,y}; } if(x-y>sc[1]){ sc[1]=x-y; q[1]={x,y}; }
+    if(x+y>sc[2]){ sc[2]=x+y; q[2]={x,y}; } if(x-y<sc[3]){ sc[3]=x-y; q[3]={x,y}; } }
+  let area=0; for(let i=0;i<4;i++){ const a=q[i], b=q[(i+1)%4]; area += a.x*b.y-b.x*a.y; }
+  if(Math.abs(area)/2 < n*0.1) return null;
+  return q.map(p=>({x:(p.x+0.5)/s, y:(p.y+0.5)/s}));
+}
+function drawQuad(){
+  const a = cmp.art, q = cmp.quad, c = quadCtx, W = quadCv.width, H = quadCv.height, s = W/a.width;
+  const rc = quadCv.getBoundingClientRect(), u = rc.width ? W/rc.width : 1;   // 画面上の1pxがキャンバスの何pxか
+  c.drawImage(a, 0, 0, W, H);
+  for(const [col,wd] of [['rgba(0,0,0,.6)',4*u],['#fff',2*u]]){
+    c.strokeStyle = col; c.lineWidth = wd; c.beginPath();
+    q.forEach((p,i)=> i ? c.lineTo(p.x*s,p.y*s) : c.moveTo(p.x*s,p.y*s)); c.closePath(); c.stroke();
+  }
+  c.font = `bold ${13*u}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  q.forEach((p,i)=>{
+    const x = p.x*s, y = p.y*s;
+    c.beginPath(); c.arc(x,y,13*u,0,Math.PI*2); c.lineWidth = 5*u; c.strokeStyle = 'rgba(0,0,0,.6)'; c.stroke();
+    c.lineWidth = 3*u; c.strokeStyle = '#FFD23C'; c.stroke();
+    const tx = x + (x<W/2 ? 34 : -34)*u, ty = y + (y<H/2 ? 22 : -22)*u;
+    c.lineWidth = 4*u; c.strokeStyle = 'rgba(0,0,0,.75)'; c.strokeText(QNAMES[i], tx, ty); c.fillStyle = '#fff'; c.fillText(QNAMES[i], tx, ty);
+  });
+}
+function startQuad(c){
+  cmp.art = c;
+  const s = Math.min(1, 1000/Math.max(c.width,c.height));
+  quadCv.width = Math.round(c.width*s); quadCv.height = Math.round(c.height*s);
+  const q = detectQuad(c);
+  cmp.quad = q || insetQuad(c, 0.06);
+  $('quadBox').hidden = false; $('quadRedo').hidden = true;
+  cmpMsg(q ? '' : '紙の四隅を自動で見つけられませんでした。○ を動かして合わせてください。');
+  drawQuad();
+}
+for(const id of ['cmpArtCam','cmpArtSel'])
+  $(id).addEventListener('change', e=>{ const f=e.target.files[0]; if(f) fileToCanvas(f, 1600, startQuad); e.target.value=''; });
+$('quadAuto').addEventListener('click', ()=>{ const q = detectQuad(cmp.art); if(q){ cmp.quad = q; cmpMsg(''); } else cmpMsg('紙の四隅を自動で見つけられませんでした。○ を動かして合わせてください。'); drawQuad(); });
+$('quadFull').addEventListener('click', ()=>{ cmp.quad = insetQuad(cmp.art, 0); drawQuad(); });
+{
+  let drag = null;
+  const pos = e => { const rc = quadCv.getBoundingClientRect(); return {x:(e.clientX-rc.left)/rc.width*cmp.art.width, y:(e.clientY-rc.top)/rc.height*cmp.art.height}; };
+  quadCv.addEventListener('pointerdown', e=>{
+    if(drag) return;
+    const p = pos(e); let bi = 0, bd = Infinity;
+    cmp.quad.forEach((q,i)=>{ const d = pdist(p,q); if(d<bd){ bd=d; bi=i; } });
+    quadCv.setPointerCapture(e.pointerId);
+    drag = {id:e.pointerId, i:bi, dx:cmp.quad[bi].x-p.x, dy:cmp.quad[bi].y-p.y};
+  });
+  quadCv.addEventListener('pointermove', e=>{
+    if(!drag || drag.id!==e.pointerId) return;
+    const p = pos(e), a = cmp.art;
+    cmp.quad[drag.i] = {x:Math.min(a.width, Math.max(0, p.x+drag.dx)), y:Math.min(a.height, Math.max(0, p.y+drag.dy))};
+    drawQuad();
+  });
+  const end = e=>{ if(drag && drag.id===e.pointerId) drag = null; };
+  quadCv.addEventListener('pointerup', end); quadCv.addEventListener('pointercancel', end);
+}
+function homography(src, dst){   // src[i] → dst[i] に写す 3x3 行列（最後の要素は1）
+  const A = [];
+  for(let i=0;i<4;i++){ const {x,y} = src[i], u = dst[i].x, v = dst[i].y;
+    A.push([x,y,1,0,0,0,-u*x,-u*y,u]); A.push([0,0,0,x,y,1,-v*x,-v*y,v]); }
+  for(let c=0;c<8;c++){
+    let p = c; for(let r=c+1;r<8;r++) if(Math.abs(A[r][c])>Math.abs(A[p][c])) p = r;
+    if(Math.abs(A[p][c])<1e-12) return null;
+    [A[c],A[p]] = [A[p],A[c]];
+    for(let r=0;r<8;r++){ if(r===c) continue; const k = A[r][c]/A[c][c]; if(k) for(let j=c;j<9;j++) A[r][j] -= k*A[c][j]; }
+  }
+  return A.map((r,i)=>r[8]/r[i]).concat(1);
+}
+function warpQuad(art, quad, W, H){
+  const m = homography([{x:0,y:0},{x:W,y:0},{x:W,y:H},{x:0,y:H}], quad); if(!m) return null;
+  const sw = art.width, sh = art.height, sd = art.getContext('2d').getImageData(0,0,sw,sh).data;
+  const out = mkCanvas(W,H), oc = out.getContext('2d'), od = oc.createImageData(W,H), o = od.data;
+  for(let y=0, k=0; y<H; y++) for(let x=0; x<W; x++, k+=4){
+    const den = m[6]*x+m[7]*y+1;
+    let fx = (m[0]*x+m[1]*y+m[2])/den, fy = (m[3]*x+m[4]*y+m[5])/den;
+    fx = Math.min(sw-1.001, Math.max(0, fx)); fy = Math.min(sh-1.001, Math.max(0, fy));
+    const x0 = fx|0, y0 = fy|0, ax = fx-x0, ay = fy-y0, i = (y0*sw+x0)*4, j = i+sw*4;
+    for(let ch=0; ch<3; ch++)
+      o[k+ch] = (sd[i+ch]*(1-ax)+sd[i+4+ch]*ax)*(1-ay) + (sd[j+ch]*(1-ax)+sd[j+4+ch]*ax)*ay;
+    o[k+3] = 255;
+  }
+  oc.putImageData(od,0,0); return out;
+}
+$('quadOk').addEventListener('click', ()=>{
+  const w = warpQuad(cmp.art, cmp.quad, cmp.ref.width, cmp.ref.height);
+  if(!w){ cmpMsg('四隅の位置が重なっています。○ を紙の四隅に広げてください。'); return; }
+  cmp.warp = w; cmp.adj = {s:1,x:0,y:0};
+  $('ovAlpha').value = 50; $('ovAdj').checked = false;
+  $('quadBox').hidden = true; $('quadRedo').hidden = false; cmpMsg('');
+  drawOv(); $('cmpViewCard').scrollIntoView({behavior:'smooth', block:'start'});
+});
+$('quadRedo').addEventListener('click', ()=>{ $('quadBox').hidden = false; $('quadRedo').hidden = true; drawQuad(); });
+try{
+  const saved = localStorage.getItem(CMP_KEY);
+  if(saved){ const img = new Image(); img.onload = ()=>setRef(toCanvas(img, 1200), false); img.src = saved; }
+}catch(e){}
 
 /* ================= 起動 ================= */
 buildModel(); renderPaints(); newQuiz();
